@@ -1,0 +1,24 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find the project (also works if only the zip was uploaded)
+        run: |
+          if [ -f settings.gradle ]; then D=.; else
+            Z=$(ls -t *.zip | head -1); mkdir -p unpacked; unzip -oq "$Z" -d unpacked
+            D=$(dirname "$(find unpacked -name settings.gradle | head -1)"); fi
+          echo "DIR=$D" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: gradle --no-daemon :app:assembleRelease
+        working-directory: ${{ env.DIR }}
+      - run: cp "$DIR/app/build/outputs/apk/release/app-release.apk" Sightline.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Sightline-APK, path: Sightline.apk }
